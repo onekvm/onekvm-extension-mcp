@@ -84,7 +84,7 @@ struct ScreenGeometry {
   }
 };
 
-struct ATXStatus {
+struct PowerStatus {
   bool available = false;
   bool has_power_led = false;
   bool power_led = false;
@@ -481,40 +481,40 @@ bool PostHID(const Identity &identity, std::string_view path,
   return ControlRequest(identity, "POST", path, payload, 3, response, error);
 }
 
-bool ReadATXStatus(const Identity &identity, ATXStatus &status,
-                   std::string &error) {
+bool ReadPowerStatus(const Identity &identity, PowerStatus &status,
+                     std::string &error) {
   std::string response;
-  if (!ControlRequest(identity, "GET", "/api/atx/status", "", 3, response,
+  if (!ControlRequest(identity, "GET", "/api/power/status", "", 3, response,
                       error))
     return false;
   Json root = ParseJSON(response, error);
   if (!root || !json_object_is_type(root.get(), json_type_object)) {
-    error = "invalid ATX status response";
+    error = "invalid power status response";
     return false;
   }
   json_object *available = nullptr;
   if (!json_object_object_get_ex(root.get(), "available", &available) ||
       !json_object_is_type(available, json_type_boolean)) {
-    error = "ATX status response is missing available";
+    error = "power status response is missing available";
     return false;
   }
   status.available = json_object_get_boolean(available) != 0;
   if (!onekvm_mcp::ReadIndicator(root.get(), "pwr_led", status.has_power_led, status.power_led)) {
-    error = "ATX power LED status is invalid";
+    error = "power LED status is invalid";
     return false;
   }
   if (!onekvm_mcp::ReadIndicator(root.get(), "hdd_led", status.has_disk_led, status.disk_led)) {
-    error = "ATX disk LED status is invalid";
+    error = "disk LED status is invalid";
     return false;
   }
   return true;
 }
 
-bool PostATXAction(const Identity &identity, std::string_view action,
-                   std::string &error) {
+bool PostPowerAction(const Identity &identity, std::string_view action,
+                     std::string &error) {
   std::string response;
   const int timeout = action == "power-long" ? 15 : 3;
-  return ControlRequest(identity, "POST", "/api/atx/action/" +
+  return ControlRequest(identity, "POST", "/api/power/action/" +
                                                 std::string(action),
                         "", timeout, response, error);
 }
@@ -1010,13 +1010,13 @@ json_object *CallTool(const std::string &name, json_object *arguments,
                ? ToolResult("Mouse wheel report sent")
                : ToolResult(error, true);
   }
-  if (name == "atx_status") {
-    ATXStatus status;
-    if (!ReadATXStatus(identity, status, error))
+  if (name == "power_status") {
+    PowerStatus status;
+    if (!ReadPowerStatus(identity, status, error))
       return ToolResult(error, true);
     if (!status.available)
-      return ToolResult("ATX capability is unavailable", true);
-    std::string result = "ATX available; power LED: ";
+      return ToolResult("Power control is unavailable", true);
+    std::string result = "Power control available; power LED: ";
     result += status.has_power_led ? (status.power_led ? "on" : "off")
                                    : "unavailable";
     result += "; disk LED: ";
@@ -1024,22 +1024,22 @@ json_object *CallTool(const std::string &name, json_object *arguments,
                                   : "unavailable";
     return ToolResult(result);
   }
-  if (name == "atx_action") {
+  if (name == "power_action") {
     std::string action;
     if (!GetString(arguments, "action", action) ||
         (action != "power_short" && action != "power_long" &&
          action != "reset"))
       return ToolResult("action must be power_short, power_long, or reset", true);
-    ATXStatus status;
-    if (!ReadATXStatus(identity, status, error))
+    PowerStatus status;
+    if (!ReadPowerStatus(identity, status, error))
       return ToolResult(error, true);
     if (!status.available)
-      return ToolResult("ATX capability is unavailable", true);
+      return ToolResult("Power control is unavailable", true);
     const std::string wire_action =
         action == "power_short" ? "power-short" :
         action == "power_long" ? "power-long" : "reset";
-    return PostATXAction(identity, wire_action, error)
-               ? ToolResult("ATX action " + action + " completed")
+    return PostPowerAction(identity, wire_action, error)
+               ? ToolResult("Power action " + action + " completed")
                : ToolResult(error, true);
   }
   return CallContributedTool(name, arguments, config, identity);
@@ -1117,11 +1117,11 @@ json_object *ToolsList(const Identity &identity, const Config &config, std::stri
   json_object_array_add(tools, Tool("mouse_click_at", "Move the absolute pointer to a pixel in the most recent screen_capture image and click there. Call screen_capture first. x is zero at the left edge and y is zero at the top edge.", R"({"type":"object","additionalProperties":false,"required":["x","y"],"properties":{"x":{"type":"integer","minimum":0,"maximum":65534,"description":"Horizontal pixel coordinate in the most recent screen_capture image."},"y":{"type":"integer","minimum":0,"maximum":65534,"description":"Vertical pixel coordinate in the most recent screen_capture image."},"button":{"type":"string","enum":["left","right","middle"],"default":"left"},"count":{"type":"integer","minimum":1,"maximum":2,"default":1}}})"));
   json_object_array_add(tools, Tool("mouse_click", "Click a mouse button once or twice at the pointer's current position.", R"({"type":"object","additionalProperties":false,"required":["button"],"properties":{"button":{"type":"string","enum":["left","right","middle"]},"count":{"type":"integer","minimum":1,"maximum":2,"default":1}}})"));
   json_object_array_add(tools, Tool("mouse_scroll", "Send a relative mouse-wheel report.", R"({"type":"object","additionalProperties":false,"required":["delta"],"properties":{"delta":{"type":"integer","minimum":-127,"maximum":127}}})"));
-  ATXStatus atx;
+  PowerStatus power;
   std::string ignored;
-  if (ReadATXStatus(identity, atx, ignored) && atx.available) {
-    json_object_array_add(tools, Tool("atx_status", "Read the attached computer's ATX power and disk LED state.", R"({"type":"object","additionalProperties":false,"properties":{}})"));
-    json_object_array_add(tools, Tool("atx_action", "Operate the attached computer's ATX front-panel controls. power_short briefly presses the power button, power_long holds it to force power off, and reset presses the reset button.", R"({"type":"object","additionalProperties":false,"required":["action"],"properties":{"action":{"type":"string","enum":["power_short","power_long","reset"]}}})"));
+  if (ReadPowerStatus(identity, power, ignored) && power.available) {
+    json_object_array_add(tools, Tool("power_status", "Read the attached computer's power and disk LED state.", R"({"type":"object","additionalProperties":false,"properties":{}})"));
+    json_object_array_add(tools, Tool("power_action", "Operate the attached computer's power and reset buttons. power_short briefly presses the power button, power_long holds it to force power off, and reset presses the reset button.", R"({"type":"object","additionalProperties":false,"required":["action"],"properties":{"action":{"type":"string","enum":["power_short","power_long","reset"]}}})"));
   }
   if (inventory)
     for (std::size_t index = 0; index < json_object_array_length(tools); ++index)

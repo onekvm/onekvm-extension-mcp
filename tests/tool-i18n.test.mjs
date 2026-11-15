@@ -7,7 +7,7 @@ let definition
 let calls = 0
 const mounted = []
 const h = (type, props, children) => ({ type, props, children })
-const builtinNames = ['screen_capture', 'keyboard_key', 'keyboard_type', 'mouse_move', 'mouse_click', 'mouse_scroll', 'atx_status', 'atx_action']
+const builtinNames = ['screen_capture', 'keyboard_key', 'keyboard_type', 'mouse_move', 'mouse_click', 'mouse_scroll', 'power_status', 'power_action']
 const example = { i18n: { default: { name: 'Example' }, zh: { name: '示例' }, 'zh-TW': { name: '範例' } } }
 const contributed = { title: 'Read status', description: 'Read service status.', i18n: { default: { title: 'Read status', description: 'Read service status.' }, zh: { title: '读取状态', description: '读取服务状态。' }, 'zh-TW': { title: '讀取狀態', description: '讀取服務狀態。' } } }
 const inventory = [

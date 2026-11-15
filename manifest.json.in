@@ -2,9 +2,9 @@
   "manifest_version": 1,
   "id": "mcp",
   "i18n": {
-    "default": {"name": "MCP", "description": "Lets authorized AI assistants view the OneKVM screen and operate input and available ATX controls through MCP."},
-    "zh": {"name": "MCP", "description": "让已授权的 AI 助手通过 MCP 查看 OneKVM 画面、控制键鼠和执行可用的 ATX 操作。"},
-    "zh-TW": {"name": "MCP", "description": "讓已授權的 AI 助手透過 MCP 查看 OneKVM 畫面、控制鍵鼠和執行可用的 ATX 操作。"}
+    "default": {"name": "MCP", "description": "Lets authorized AI assistants view the OneKVM screen, control the keyboard and mouse, and use available power control through MCP."},
+    "zh": {"name": "MCP", "description": "让已授权的 AI 助手通过 MCP 查看 OneKVM 画面、控制键鼠和使用可用的电源控制。"},
+    "zh-TW": {"name": "MCP", "description": "讓已授權的 AI 助手透過 MCP 查看 OneKVM 畫面、控制鍵鼠和使用可用的電源控制。"}
   },
   "version": "@VERSION@",
   "api_version": 2,
@@ -14,7 +14,7 @@
   "homepage": "https://github.com/onekvm/onekvm-extension-mcp",
   "entrypoint": "bin/onekvm-mcp",
   "permissions": ["network", "network-info"],
-  "capabilities": ["video.mjpeg", "hid", "atx", "extensions.contributions"],
+  "capabilities": ["video.mjpeg", "hid", "power", "extensions.contributions"],
   "extension_points": [{"id": "extend.mcp", "version": 1, "aliases": ["mcp.tool"]}],
   "methods": [{"name": "tools", "command": ["bin/onekvm-mcp", "--tools"], "timeout_seconds": 20}],
   "services": [{

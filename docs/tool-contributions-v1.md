@@ -94,7 +94,7 @@ clients refresh the list with `tools/list`.
 Lists accept surrounding whitespace per ID and are limited to 4,096 bytes.
 Malformed policies fail the health check. Prohibition wins if an ID appears in
 both lists. The same check applies to listing and direct calls, including a
-client's cached tool names. The built-in screenshot, HID and ATX tools retain
+client's cached tool names. The built-in screenshot, HID and power tools retain
 their existing names and behavior. These rules govern contributed tools.
 
 The MCP settings page lists plugins with registered, valid tools and retained
@@ -103,7 +103,7 @@ installed. An override is retained if its plugin is disabled or removed; its row
 then reports no registered tools. Save settings to apply changes.
 
 The tool table shows built-in and contributed tool names, descriptions, sources,
-and availability under the saved policy. ATX tools follow the same capability
+and availability under the saved policy. Power tools follow the same capability
 probe as MCP discovery. The authenticated `tools` extension method reads this
 inventory without requiring or revealing the MCP bearer token. Prohibited tools
 remain visible to administrators in this inventory, while MCP `tools/list` and

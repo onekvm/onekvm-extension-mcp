@@ -4,7 +4,7 @@
 
 为经过鉴权的 AI Agent 提供 Model Context Protocol（MCP）端点，用于查看
 和操作 OneKVM 所连接的计算机。Agent 可以截取当前画面、发送键盘和鼠标
-输入，并在设备支持时使用 ATX 电源控制。
+输入，并在设备支持时使用电源控制。
 
 扩展与 OneKVM Core 分开安装，可以独立启用、停用或卸载，无需修改 Core。
 
@@ -18,8 +18,8 @@
 - 输入 US-ASCII 文本，并配置字符之间的延迟
 - 按最近一次截图的像素坐标移动指针
 - 单击或双击鼠标左键、右键、中键，并滚动滚轮
-- 在设备支持 ATX 时读取目标计算机的电源灯和硬盘灯状态
-- 在设备支持 ATX 时短按电源键、长按强制关机或按下重启键
+- 在设备支持电源控制时读取目标计算机的电源灯和硬盘灯状态
+- 在设备支持电源控制时短按电源键、长按强制关机或按下重启键
 - 通过独立 Bearer Token 保护的无状态 Streamable HTTP 端点连接 MCP 客户端
 - 让 Codex 等本地 Agent 以独立的 `codex` 用户通过标准 stdin/stdout 接入
 
@@ -85,8 +85,8 @@ Bearer Token。
 | `mouse_click_at` | 把绝对指针移到 `x`、`y` 像素并在该处点击。`button` 为 `left`、`right` 或 `middle`，`count` 为 1 或 2。 |
 | `mouse_click` | 在指针当前位置单击或双击左键、右键或中键。 |
 | `mouse_scroll` | 发送 -127 到 127 的相对滚轮值。 |
-| `atx_status` | 返回可用的电源灯和硬盘灯状态；仅在设备提供 ATX 控制时发布。 |
-| `atx_action` | 执行 `power_short`、`power_long` 或 `reset`；仅在设备提供 ATX 控制时发布。 |
+| `power_status` | 返回可用的电源灯和硬盘灯状态；仅在设备提供电源控制时发布。 |
+| `power_action` | 执行 `power_short`、`power_long` 或 `reset`；仅在设备提供电源控制时发布。 |
 
 使用 `mouse_move` 或 `mouse_click_at` 前应先调用 `screen_capture`。坐标从左上角 `0,0` 开始，
 并且必须位于最近一次整屏截图返回的尺寸范围内。`screen_changes` 的图片只是变化区域，
@@ -106,7 +106,7 @@ MCP 设置页的“插件工具”可控制其他插件是否公开其声明的�
 同一标签页内再次进入设置页时会复用一分钟内的列表；过期后自动更新。保存设置或插件发生变更后重新获取，
 “刷新工具”始终获取最新列表。
 禁止的插件不会出现在 MCP 客户端的工具列表中，已缓存的工具名也无法调用。内置截图、键鼠和
-ATX 工具继续可用。客户端若缓存了工具列表，可刷新列表或重新连接以更新显示。
+电源工具继续可用。客户端若缓存了工具列表，可刷新列表或重新连接以更新显示。
 
 其他插件通过 `extend.mcp` 扩展点声明工具，公开名称为 `<插件ID>__<工具ID>`。
 参数、返回值及最小示例见 [工具贡献协议](docs/tool-contributions-v1.md)。
@@ -116,10 +116,10 @@ ATX 工具继续可用。客户端若缓存了工具列表，可刷新列表或�
 - OneKVM 在 `/plugins/mcp` 发布扩展，并把请求代理到私有 Unix Socket。服务也在配置的 TCP 地址和端口上接受同样的请求。
 - C++20 服务实现无状态 Streamable HTTP，以及 MCP 的 `initialize`、`ping`、
   `tools/list` 和 `tools/call` 方法。
-- 截图来自 OneKVM 的 MJPEG 媒体 API；键盘、鼠标和 ATX 操作通过已鉴权的
+- 截图来自 OneKVM 的 MJPEG 媒体 API；键盘、鼠标和电源操作通过已鉴权的
   扩展控制 API 完成。
 - Bearer Token 作为敏感扩展设置保存，每次 MCP 请求都会进行常量时间比较。
-- ATX 工具动态探测；设备不提供 ATX 控制时，不会出现在 `tools/list` 中。
+- 电源工具动态探测；设备不提供电源控制时，不会出现在 `tools/list` 中。
 - 设置页面复用 OneKVM UI 提供的 Vue 和 Naive UI，不重复打包前端框架。
 
 ## 开发时需要注意

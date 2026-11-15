@@ -225,15 +225,15 @@
       zh: { title: '滚动鼠标', description: '发送相对鼠标滚轮报告。' },
       'zh-TW': { title: '捲動滑鼠', description: '傳送相對滑鼠滾輪報告。' },
     },
-    atx_status: {
-      default: { title: 'Read ATX status' },
-      zh: { title: '读取 ATX 状态', description: '读取被控电脑的 ATX 电源和硬盘指示灯状态。' },
-      'zh-TW': { title: '讀取 ATX 狀態', description: '讀取被控電腦的 ATX 電源和硬碟指示燈狀態。' },
+    power_status: {
+      default: { title: 'Read power state' },
+      zh: { title: '读取电源状态', description: '读取被控电脑的电源和硬盘指示灯状态。' },
+      'zh-TW': { title: '讀取電源狀態', description: '讀取被控電腦的電源和硬碟指示燈狀態。' },
     },
-    atx_action: {
-      default: { title: 'Operate ATX controls' },
-      zh: { title: '操作 ATX 控制', description: '操作被控电脑的 ATX 前面板：power_short 短按电源键，power_long 长按电源键以强制关机，reset 按下复位键。' },
-      'zh-TW': { title: '操作 ATX 控制', description: '操作被控電腦的 ATX 前面板：power_short 短按電源鍵，power_long 長按電源鍵以強制關機，reset 按下重設鍵。' },
+    power_action: {
+      default: { title: 'Use power control' },
+      zh: { title: '使用电源控制', description: '操作被控电脑的电源键和复位键：power_short 短按电源键，power_long 长按电源键以强制关机，reset 按下复位键。' },
+      'zh-TW': { title: '使用電源控制', description: '操作被控電腦的電源鍵和重設鍵：power_short 短按電源鍵，power_long 長按電源鍵以強制關機，reset 按下重設鍵。' },
     },
   }
 

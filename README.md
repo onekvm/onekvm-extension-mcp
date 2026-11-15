@@ -2,7 +2,7 @@
 
 English | [简体中文](README.zh-CN.md)
 
-This extension gives authenticated AI agents a Model Context Protocol (MCP) endpoint for viewing and operating the computer connected to OneKVM. An agent can capture the current screen, send keyboard and mouse input, and use the device's ATX controls when they are available.
+This extension gives authenticated AI agents a Model Context Protocol (MCP) endpoint for viewing and operating the computer connected to OneKVM. An agent can capture the current screen, send keyboard and mouse input, and use the device's power control when it is available.
 
 It is installed separately from OneKVM Core, so you can enable, disable, or remove it without modifying Core itself.
 
@@ -15,8 +15,8 @@ It is installed separately from OneKVM Core, so you can enable, disable, or remo
 - Type US-ASCII text with a configurable delay between keystrokes
 - Move the pointer using pixel coordinates from the most recent screen capture
 - Click the left, right, or middle mouse button and scroll the mouse wheel
-- Read the attached computer's power and disk LED state when ATX control is available
-- Briefly press the power button, hold it to force power off, or press reset when ATX control is available
+- Read the attached computer's power and disk LED state when power control is available
+- Briefly press the power button, hold it to force power off, or press reset when power control is available
 - Connect MCP clients through a stateless Streamable HTTP endpoint protected by a dedicated bearer token
 - Run a local MCP client such as Codex through the standard stdin/stdout transport as the dedicated `codex` user
 
@@ -74,8 +74,8 @@ Treat the token as a password and use HTTPS whenever OneKVM is accessed over an 
 | `mouse_click_at` | Moves the absolute pointer to an `x`, `y` pixel and clicks there. `button` is `left`, `right`, or `middle`; `count` is 1 or 2. |
 | `mouse_click` | Clicks the left, right, or middle button once or twice at the pointer's current position. |
 | `mouse_scroll` | Sends a relative mouse-wheel value from -127 to 127. |
-| `atx_status` | Reports available power and disk LED state. Advertised only when the device exposes ATX control. |
-| `atx_action` | Performs `power_short`, `power_long`, or `reset`. Advertised only when the device exposes ATX control. |
+| `power_status` | Reports available power and disk LED state. Advertised only when the device provides power control. |
+| `power_action` | Performs `power_short`, `power_long`, or `reset`. Advertised only when the device provides power control. |
 
 Call `screen_capture` before `mouse_move` or `mouse_click_at`. Coordinates start at `0,0` in the top-left corner and must remain inside the dimensions reported by the latest full capture. A `screen_changes` image is only the changed region: add its origin to `x` and `y`. The stored frame lasts 30 seconds.
 
@@ -87,7 +87,7 @@ The MCP settings page controls which plugins can expose their declared tools.
 Access defaults to allowed and can be changed to prohibited. Each plugin can
 follow the default, be explicitly allowed, or be explicitly prohibited. Save
 settings to apply changes. Prohibited tools are hidden from MCP clients and direct calls using
-cached names are rejected. Built-in capture, HID and ATX tools remain available.
+cached names are rejected. Built-in capture, HID and power tools remain available.
 The tool list groups tools by source, with each source's tool count and a Details
 button. Each plugin source has its access selector before the tool count.
 Plugins with saved overrides remain in the list even without registered tools,
@@ -114,9 +114,9 @@ results and a minimal example.
 
 - OneKVM publishes the extension at `/plugins/mcp` and proxies requests to its private Unix socket. The service also accepts the same requests on the configured TCP address and port.
 - The C++20 service implements stateless Streamable HTTP and the MCP `initialize`, `ping`, `tools/list`, and `tools/call` methods.
-- Screen captures come from OneKVM's MJPEG media API; keyboard, mouse, and ATX operations go through the authenticated extension control API.
+- Screen captures come from OneKVM's MJPEG media API; keyboard, mouse, and power operations go through the authenticated extension control API.
 - The bearer token is stored as a secret extension setting and compared in constant time for every MCP request.
-- ATX tools are detected dynamically and omitted from `tools/list` when the connected device does not expose ATX controls.
+- Power tools are detected dynamically and omitted from `tools/list` when the connected device does not provide power control.
 - The settings page uses the Vue and Naive UI environments provided by OneKVM UI instead of bundling another copy of either framework.
 
 ## Development note
