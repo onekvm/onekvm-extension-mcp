@@ -545,7 +545,28 @@ bool CaptureJPEG(const Identity &identity, int timeout_seconds, JPEGFrame &frame
     return false;
   }
   std::array<std::uint8_t, 40> header{};
-  if (!ReadExact(fd, header.data(), header.size(), error)) {
+  if (!ReadExact(fd, header.data(), 1, error)) {
+    close(fd);
+    error = "read video frame: " + error;
+    return false;
+  }
+  if (header[0] == '{') {
+    std::string response(1, '{');
+    char byte = '\0';
+    while (response.size() < 4096 && ReadExact(fd, &byte, 1, error) && byte != '\n')
+      response.push_back(byte);
+    close(fd);
+    Json failure = byte == '\n' ? ParseJSON(response, error) : Json{};
+    json_object *message = nullptr;
+    if (failure && json_object_object_get_ex(failure.get(), "error", &message) &&
+        json_object_is_type(message, json_type_string)) {
+      error = json_object_get_string(message);
+    } else {
+      error = "invalid response from OneKVM media service";
+    }
+    return false;
+  }
+  if (!ReadExact(fd, header.data() + 1, header.size() - 1, error)) {
     close(fd);
     error = "read video frame: " + error;
     return false;
