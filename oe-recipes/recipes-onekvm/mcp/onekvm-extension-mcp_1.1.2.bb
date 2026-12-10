@@ -16,6 +16,8 @@ ONEKVM_EXTENSION_ID = "mcp"
 ONEKVM_EXTENSION_API_VERSION = "2"
 ONEKVM_EXTENSION_MANIFEST_TEMPLATE = "${S}/manifest.json.in"
 
+RDEPENDS:${PN} += "onekvm-extension-dedicated-account onekvm-extension-dedicated-ipc"
+
 EXTRA_OECMAKE += " \
     -DCMAKE_INSTALL_PREFIX=${ONEKVM_EXTENSION_ROOT} \
     -DONEKVM_EXTENSION_VERSION=${PV} \

@@ -45,6 +45,12 @@ constexpr std::string_view kMediaSocket = "/run/onekvm/extension-media.sock";
 constexpr std::size_t kMaxRequestBytes = 1U << 20;
 constexpr std::size_t kMaxFrameBytes = 8U << 20;
 constexpr std::string_view kLocalAgentUser = "codex";
+// Dedicated usernames are okv- followed by the first 27 hex digits of
+// SHA-256 of the manifest ID, as provisioned by the extension host.
+constexpr const char *kCloudUser = "okv-56681010b753e1abe52c449d0aa";
+constexpr const char *kMCPUser = "okv-10182ab855ff772753c05b2fea3";
+constexpr char kAgentAddress[] = "\0onekvm-mcp-local-v1";
+constexpr std::string_view kAgentSocket(kAgentAddress, sizeof(kAgentAddress) - 1);
 volatile sig_atomic_t stopped = 0;
 
 void Stop(int) { stopped = 1; }
@@ -312,6 +318,12 @@ bool ReadExact(int fd, void *data, std::size_t size, std::string &error) {
   return true;
 }
 
+socklen_t UnixAddressLength(std::string_view path) {
+  return !path.empty() && path.front() == '\0'
+             ? offsetof(sockaddr_un, sun_path) + path.size()
+             : sizeof(sockaddr_un);
+}
+
 int ConnectUnix(std::string_view path, int timeout_seconds, std::string &error) {
   if (path.size() >= sizeof(sockaddr_un::sun_path)) {
     error = "Unix socket path is too long";
@@ -328,7 +340,7 @@ int ConnectUnix(std::string_view path, int timeout_seconds, std::string &error) 
   sockaddr_un address{};
   address.sun_family = AF_UNIX;
   std::memcpy(address.sun_path, path.data(), path.size());
-  if (connect(fd, reinterpret_cast<sockaddr *>(&address), sizeof(address)) < 0) {
+  if (connect(fd, reinterpret_cast<sockaddr *>(&address), UnixAddressLength(path)) < 0) {
     error = std::strerror(errno);
     close(fd);
     return -1;
@@ -395,20 +407,25 @@ bool ControlRequest(const Identity &identity, std::string_view method,
   return true;
 }
 
-bool LocalAgentPeer(int fd) {
+bool PeerIsUser(int fd, const char *name) {
   ucred credentials{};
   socklen_t length = sizeof(credentials);
   if (getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &credentials, &length) != 0)
     return false;
-  passwd *user = getpwnam(std::string(kLocalAgentUser).c_str());
-  return user != nullptr && credentials.uid == user->pw_uid;
+  passwd *user = getpwnam(name);
+  return user != nullptr && user->pw_uid != 0 && credentials.uid == user->pw_uid;
 }
 
 bool LocalMCPRequest(std::string_view payload, std::string &response_body,
                      int &status, std::string &error) {
-  const int fd = ConnectUnix(SocketPath(), 15, error);
+  const int fd = ConnectUnix(kAgentSocket, 15, error);
   if (fd < 0) {
     error = "connect local MCP service: " + error;
+    return false;
+  }
+  if (!PeerIsUser(fd, kMCPUser)) {
+    close(fd);
+    error = "unexpected MCP socket peer";
     return false;
   }
   const std::string request =
@@ -1331,7 +1348,7 @@ void SendHTTP(int fd, int status, std::string_view content_type,
 }
 
 void HandleClient(int fd, const Config &config, const Identity &identity,
-                  ScreenGeometry &screen, bool local_socket) {
+                  ScreenGeometry &screen, bool agent_socket) {
   timeval timeout{15, 0};
   setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
   setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
@@ -1354,7 +1371,7 @@ void HandleClient(int fd, const Config &config, const Identity &identity,
   const bool token_authorized =
       !config.access_token.empty() && authorization != request.headers.end() &&
       ConstantTimeEqual(authorization->second, expected);
-  if (!token_authorized && !(local_socket && LocalAgentPeer(fd))) {
+  if (!agent_socket && !token_authorized) {
     SendHTTP(fd, 401, "application/json", "{\"error\":\"invalid MCP access token\"}\n");
     return;
   }
@@ -1434,12 +1451,15 @@ bool CollectInterfaces(std::vector<onekvm_mcp::InterfaceAddress> &interfaces,
   return true;
 }
 
-int ListenUnix(const std::string &path, std::string &error) {
+int ListenUnix(std::string_view path, std::string &error) {
   if (path.size() >= sizeof(sockaddr_un::sun_path)) {
     error = "socket path is too long";
     return -1;
   }
-  unlink(path.c_str());
+  const bool abstract = path.front() == '\0';
+  const std::string filename(path);
+  if (!abstract)
+    unlink(filename.c_str());
   const int listener = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
   if (listener < 0) {
     error = std::string("create listener: ") + std::strerror(errno);
@@ -1447,12 +1467,13 @@ int ListenUnix(const std::string &path, std::string &error) {
   }
   sockaddr_un address{};
   address.sun_family = AF_UNIX;
-  std::memcpy(address.sun_path, path.c_str(), path.size() + 1);
-  if (bind(listener, reinterpret_cast<sockaddr *>(&address), sizeof(address)) < 0 ||
-      chmod(path.c_str(), 0660) < 0 || listen(listener, 8) < 0) {
+  std::memcpy(address.sun_path, path.data(), path.size());
+  if (bind(listener, reinterpret_cast<sockaddr *>(&address), UnixAddressLength(path)) < 0 ||
+      (!abstract && chmod(filename.c_str(), 0660) < 0) || listen(listener, 8) < 0) {
     error = std::string("bind listener: ") + std::strerror(errno);
     close(listener);
-    unlink(path.c_str());
+    if (!abstract)
+      unlink(filename.c_str());
     return -1;
   }
   return listener;
@@ -1494,7 +1515,7 @@ int ListenTCP(const Config &config, std::string &error) {
 }
 
 bool AcceptReady(int listener, const Config &config, const Identity &identity,
-                 ScreenGeometry &screen, bool local_socket) {
+                 ScreenGeometry &screen, bool agent_socket) {
   while (!stopped) {
     const int client = accept4(listener, nullptr, nullptr, SOCK_CLOEXEC);
     if (client < 0) {
@@ -1505,7 +1526,9 @@ bool AcceptReady(int listener, const Config &config, const Identity &identity,
       std::cerr << "onekvm-mcp: accept: " << std::strerror(errno) << '\n';
       return false;
     }
-    HandleClient(client, config, identity, screen, local_socket);
+    if (!agent_socket || PeerIsUser(client, kLocalAgentUser.data()) ||
+        PeerIsUser(client, kCloudUser))
+      HandleClient(client, config, identity, screen, agent_socket);
     close(client);
   }
   return true;
@@ -1567,14 +1590,18 @@ int Serve() {
     unlink(path.c_str());
     return 1;
   }
+  const int agent_listener = ListenUnix(kAgentSocket, error);
+  if (agent_listener < 0)
+    std::cerr << "onekvm-mcp: local agent listener: " << error << '\n';
   ScreenGeometry screen;
-  pollfd listeners[2] = {
+  pollfd listeners[] = {
       {unix_listener, POLLIN, 0},
       {tcp_listener, POLLIN, 0},
+      {agent_listener, POLLIN, 0},
   };
   bool failed = false;
   while (!stopped && !failed) {
-    const int ready = onekvm_mcp::WaitForRequest(listeners, 2, stopped);
+    const int ready = onekvm_mcp::WaitForRequest(listeners, std::size(listeners), stopped);
     if (ready < 0) {
       if (errno == EINTR)
         continue;
@@ -1592,7 +1619,7 @@ int Serve() {
       }
       if ((listener.revents & POLLIN) != 0 &&
           !AcceptReady(listener.fd, config, identity, screen,
-                       listener.fd == unix_listener)) {
+                       listener.fd == agent_listener)) {
         failed = true;
         break;
       }
@@ -1600,6 +1627,8 @@ int Serve() {
   }
   close(unix_listener);
   close(tcp_listener);
+  if (agent_listener >= 0)
+    close(agent_listener);
   unlink(path.c_str());
   return stopped && !failed ? 0 : 1;
 }
