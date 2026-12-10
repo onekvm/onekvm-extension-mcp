@@ -1,5 +1,6 @@
 #include "frame_diff.hpp"
 #include "listen.hpp"
+#include "peer_identity.hpp"
 #include "tools.hpp"
 #include "request_wait.hpp"
 
@@ -407,15 +408,6 @@ bool ControlRequest(const Identity &identity, std::string_view method,
   return true;
 }
 
-bool PeerIsUser(int fd, const char *name) {
-  ucred credentials{};
-  socklen_t length = sizeof(credentials);
-  if (getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &credentials, &length) != 0)
-    return false;
-  passwd *user = getpwnam(name);
-  return user != nullptr && user->pw_uid != 0 && credentials.uid == user->pw_uid;
-}
-
 bool LocalMCPRequest(std::string_view payload, std::string &response_body,
                      int &status, std::string &error) {
   const int fd = ConnectUnix(kAgentSocket, 15, error);
@@ -423,7 +415,7 @@ bool LocalMCPRequest(std::string_view payload, std::string &response_body,
     error = "connect local MCP service: " + error;
     return false;
   }
-  if (!PeerIsUser(fd, kMCPUser)) {
+  if (!onekvm_mcp::PeerIsAccount(fd, getpwnam(kMCPUser), "OneKVM extension mcp")) {
     close(fd);
     error = "unexpected MCP socket peer";
     return false;
@@ -1526,8 +1518,8 @@ bool AcceptReady(int listener, const Config &config, const Identity &identity,
       std::cerr << "onekvm-mcp: accept: " << std::strerror(errno) << '\n';
       return false;
     }
-    if (!agent_socket || PeerIsUser(client, kLocalAgentUser.data()) ||
-        PeerIsUser(client, kCloudUser))
+    if (!agent_socket || onekvm_mcp::PeerIsAccount(client, getpwnam(kLocalAgentUser.data())) ||
+        onekvm_mcp::PeerIsAccount(client, getpwnam(kCloudUser), "OneKVM extension cloud"))
       HandleClient(client, config, identity, screen, agent_socket);
     close(client);
   }
