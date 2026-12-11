@@ -8,6 +8,7 @@
   },
   "version": "@VERSION@",
   "api_version": 2,
+  "runtime_identity": "dedicated",
   "architecture": "@ARCH@",
   "kind": "service",
   "author": "OneKVM",
@@ -47,6 +48,6 @@
   },
   "secret_fields": ["/access_token"],
   "memory_budget": "4M",
-  "resource_limits": {"memory_max": "16M", "cpu_quota": "20%", "tasks_max": 4, "limit_nofile": 32},
+  "resource_limits": {"memory_max": "16M", "cpu_quota": "20%", "tasks_max": 16, "limit_nofile": 32},
   "healthcheck": {"type": "exec", "command": ["bin/onekvm-mcp", "--health"], "timeout_seconds": 5}
 }
